@@ -89,7 +89,18 @@ class SingletonModel(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.pk = self.singleton_instance_id
         super().save(*args, **kwargs)
-        self.set_to_cache()
+        # With update_fields, fields not listed (or, for an empty
+        # update_fields, every field) keep their database values, which
+        # may differ from this instance's in-memory values. Caching the
+        # instance would serve unsaved values, so drop the cached copy
+        # and let get_solo() reload it from the database instead.
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None and len(args) > 3:
+            update_fields = args[3]
+        if update_fields is not None:
+            self.clear_cache()
+        else:
+            self.set_to_cache()
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         self.clear_cache()
