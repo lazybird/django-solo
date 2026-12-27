@@ -106,6 +106,22 @@ class SingletonTest(TestCase):
         self.assertIsNone(self.cache.get(self.cache_key, version=_CACHE_VERSION))
         self.assertEqual(SiteConfiguration.get_solo().site_name, "Default Config")
 
+    @override_settings(SOLO_CACHE="default")
+    def test_save_with_update_fields_does_not_cache_unsaved_values(self):
+        cfg = SiteConfiguration.get_solo()
+        cfg.site_name = "Unsaved Name"
+        # An empty update_fields skips saving entirely in Django, and a
+        # partial one does not persist site_name; neither may put the
+        # unsaved value into the cache.
+        cfg.save(update_fields=[])
+        self.assertEqual(SiteConfiguration.get_solo().site_name, "Default Config")
+
+        cfg.save(update_fields=["file"])
+        self.assertEqual(SiteConfiguration.get_solo().site_name, "Default Config")
+        self.assertEqual(
+            SiteConfiguration.objects.get(pk=cfg.pk).site_name, "Default Config"
+        )
+
     @override_settings(SOLO_CACHE=None)
     def test_delete_if_cache_disabled(self):
         # As above, but without the cache checks
